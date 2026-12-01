@@ -67,3 +67,19 @@ class TestCandidateAccount(IntegrationTestCase):
 		template = frappe.db.get_value("Recruitment Email Rule", "candidate_portal_existing_account", "email_template")
 		self.assertEqual(template, "Candidate Portal Login (Existing Account)")
 		self.assertNotIn("temporary_password", frappe.db.get_value("Email Template", template, "response"))
+
+	def test_candidate_password_reset_email(self):
+		"""Regression: Frappe 16.61 renamed User.reset_password(), which broke
+		'Forgot your current password' on the candidate portal."""
+		from pathways.utils.candidate_account import send_my_password_reset
+
+		email = _user(f"reset-{frappe.generate_hash(length=6)}@example.com", roles=(CANDIDATE_ROLE,))
+		frappe.set_user(email)
+		try:
+			with patch("frappe.core.doctype.user.user.User.password_reset_mail") as mail:
+				result = send_my_password_reset()
+		finally:
+			frappe.set_user("Administrator")
+		self.assertTrue(result["email"].endswith("@example.com"))
+		self.assertIn("/update-password?key=", mail.call_args.args[0])
+		self.assertTrue(frappe.db.get_value("User", email, "reset_password_key"))

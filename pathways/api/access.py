@@ -31,6 +31,7 @@ from pathways.permissions import (
 )
 from pathways.utils.approval import is_approver
 from pathways.utils.master_setup import MASTER_SETUP, can_view
+from pathways.utils.user import reset_password_link
 
 MANAGER_ROLE = "System Manager"
 ADMIN_ROLE = "Pathways Admin"
@@ -499,12 +500,14 @@ def create_staff_user(email, first_name, last_name=None, roles=None):
 			"last_name": (last_name or "").strip() or None,
 			"user_type": "System User",
 			"send_welcome_email": 0 if own_welcome else 1,
+			# Insert with the roles, not after: Frappe warns "has no roles
+			# enabled" for a System User inserted without any.
+			"roles": [{"role": role} for role in dict.fromkeys(roles)],
 		}
 	)
+	# System action: Pathways Admins may create staff users here, while the
+	# User DocType itself is writable only by System Managers.
 	user.insert(ignore_permissions=True)
-	if roles:
-		_save_user_roles(user.name, add=roles)
-		user.reload()
 	if own_welcome:
 		send_staff_welcome(user)
 	return user.name
@@ -594,7 +597,7 @@ def welcome_context(user, roles, added_by=None):
 		"user_name": user.get_fullname() or user.email,
 		"login_email": user.email,
 		"added_by": added_by or frappe.utils.get_fullname(frappe.session.user),
-		"set_password_link": user.reset_password(),
+		"set_password_link": reset_password_link(user),
 		"link_expiry": _duration(expiry),
 		"login_link": frappe.utils.get_url("/login?redirect-to=/pathways"),
 		"roles": guide,

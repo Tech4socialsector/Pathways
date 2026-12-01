@@ -8,6 +8,10 @@ Detailed notes for each release are in [spec/releases/](spec/releases/).
 
 ## [Unreleased]
 
+### Fixed
+- **New Staff User** failed on Frappe 16.61 with "has no roles enabled": the Staff Welcome email's set-password link used `User.reset_password()`, which Frappe 16.61 renamed. Roles are now saved with the new user, so Frappe's no-roles notice no longer appears either.
+- Candidate portal **Forgot your current password** failed on Frappe 16.61 for the same reason.
+
 ## [0.4.0] - 2026-11-25
 
 ### Added

@@ -24,6 +24,7 @@ from frappe.rate_limiter import rate_limit
 
 from pathways.permissions import CANDIDATE_ROLE
 from pathways.utils.db import commit
+from pathways.utils.user import reset_password_link
 
 PORTAL_PATH = "/pathways/portal/applications"
 
@@ -247,7 +248,7 @@ def send_my_password_reset():
 	doc.validate_reset_password()
 	# After the new password is set, come back to the portal.
 	frappe.cache.hset("redirect_after_login", user, PORTAL_PATH)
-	doc.reset_password(send_email=True)
+	reset_password_link(doc, send_email=True)
 	return {"email": _mask_email(doc.email)}
 
 

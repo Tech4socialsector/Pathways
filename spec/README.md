@@ -6,6 +6,9 @@ All guides and release documentation for the `pathways` app.
 - [User Guide](USER_GUIDE.md) — running a recruitment, by role and workflow step
 - [Testing Guide](TESTING_GUIDE.md) — manual end-to-end test checklist for all stages
 
+## Modules
+- [Staff users](access/staff-users.md) — New Staff User, welcome email and set-password links
+
 ## Releases
 - [Release Process](RELEASE_PROCESS.md)
 - [Release notes by version](releases/README.md) — [v0.1.0](releases/v0.1.0.md) · [v0.2.0](releases/v0.2.0.md) · [v0.3.0](releases/v0.3.0.md) · [v0.4.0](releases/v0.4.0.md)

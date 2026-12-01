@@ -81,6 +81,19 @@ class TestPathwaysAdminAccess(IntegrationTestCase):
 		new_role = f"Pathways Test {frappe.generate_hash(length=5)}"
 		self.assertEqual(self._as_admin(access.create_role, new_role), new_role)
 
+	def test_create_staff_user_sends_welcome_with_roles(self):
+		# Regression: on Frappe 16.61 the welcome email's set-password link
+		# called the removed User.reset_password(), so creating a user failed
+		# and the dialog showed only "has no roles enabled".
+		frappe.db.set_value("Recruitment Email Rule", access.WELCOME_EVENT, "enabled", 1)
+		frappe.clear_messages()
+		name = self._as_admin(
+			access.create_staff_user, f"new-{frappe.generate_hash(length=6)}@example.com", "New", roles=["Pathways Director People Culture"]
+		)
+		self.assertIn("Pathways Director People Culture", frappe.get_roles(name))
+		self.assertTrue(frappe.db.get_value("User", name, "reset_password_key"))  # link was made
+		self.assertFalse([m for m in frappe.message_log if "has no roles enabled" in str(m)])
+
 	def test_cannot_reach_beyond_pathways_or_weaken_its_own_role(self):
 		outside = f"Outside Role {frappe.generate_hash(length=5)}"
 		frappe.get_doc({"doctype": "Role", "role_name": outside}).insert(ignore_permissions=True)
