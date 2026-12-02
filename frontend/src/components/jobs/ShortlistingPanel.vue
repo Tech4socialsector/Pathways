@@ -243,7 +243,7 @@ const reportHint = computed(
     ({
       Faculty: 'Eligibility Check and Consolidated scores, as in the Faculty sheets.',
       Research: 'Candidate details, rubric scores (best 12), remarks and status.',
-    })[props.job.track] || 'Candidate details, screening answers, ineligibility reason, decision and remarks.',
+    })[props.job.track] || 'Candidate details, screening answers, ineligibility reason, rubric scores, decision and remarks.',
 )
 function openReport() {
   reportOpen.value = true

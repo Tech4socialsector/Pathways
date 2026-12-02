@@ -32,17 +32,17 @@
    "label": "Guidance Text"
   },
   {
-   "description": "Used only when this row is copied onto a Shortlisting Score / Interview Assessment instance — left blank on the Scoring Rubric Template itself",
+   "description": "Unused on a rubric: saved scores are kept on Shortlisting Score / Interview Assessment rows.",
    "fieldname": "score_given",
    "fieldtype": "Float",
-   "in_list_view": 1,
-   "label": "Score Given"
+   "label": "Score Given",
+   "hidden": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-21 00:00:00.000000",
+ "modified": "2026-12-01 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pathways",
  "name": "Scoring Criterion Row",

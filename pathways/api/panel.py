@@ -16,6 +16,7 @@ from frappe.utils import cint, flt
 
 from pathways.api.interviews import _can_manage
 from pathways.pathways.doctype.interview_assessment.interview_assessment import interview_rubric
+from pathways.utils.rubric import get_rubric
 from pathways.utils.letterhead import letterhead_html
 
 VERDICTS = ("Recommended", "Waitlist", "Not Recommended")
@@ -161,7 +162,10 @@ def get_assessment_form(interview, panelist=None):
 			panelist = next((m for m in members if m not in done), members[0] if members else user)
 	app = frappe.db.get_value("Application", iv.application, ["name", "application_id", "job_opening", "status", "selection_outcome"], as_dict=True)
 	track = frappe.db.get_value("Job Opening", app.job_opening, "track")
-	rubric = interview_rubric(iv.name)
+	existing = frappe.db.get_value("Interview Assessment", {"interview": iv.name, "panelist": panelist}, "name")
+	mine = frappe.get_doc("Interview Assessment", existing) if existing else None
+	# A saved assessment keeps the rubric it was scored on.
+	rubric = frappe.get_doc("Scoring Rubric Template", mine.rubric) if mine and mine.rubric else interview_rubric(iv.name)
 	if not rubric:
 		frappe.throw(
 			_("No active {0} rubric for the {1} track. Add one in Master Setup > Scoring Rubrics.").format(
@@ -169,8 +173,6 @@ def get_assessment_form(interview, panelist=None):
 			)
 		)
 
-	existing = frappe.db.get_value("Interview Assessment", {"interview": iv.name, "panelist": panelist}, "name")
-	mine = frappe.get_doc("Interview Assessment", existing) if existing else None
 	given = {r.criterion_label: r.score_given for r in (mine.criteria if mine else [])}
 
 	is_panellist = user in members
@@ -292,6 +294,7 @@ def submit_assessment(
 	doc.update(
 		{
 			"interview": interview,
+			"rubric": form["rubric"]["name"],
 			"panelist": form["panelist"],
 			"entered_by": frappe.session.user if form["on_behalf"] else None,
 			"verdict": verdict or None,
@@ -385,10 +388,7 @@ def get_consolidated(job_opening, interview_date=None):
 	if interview_date:
 		day = frappe.utils.getdate(interview_date)
 		interviews = [iv for iv in interviews if iv.scheduled_datetime and iv.scheduled_datetime.date() == day]
-	rubric = interview_rubric(interviews[0].name) if interviews else None
-	if not rubric and job.track:
-		name = frappe.db.get_value("Scoring Rubric Template", {"track": job.track, "stage": "Final Interview", "is_active": 1}, "name")
-		rubric = frappe.get_doc("Scoring Rubric Template", name) if name else None
+	rubric = get_rubric(job.name, "Final Interview")
 	criteria = [{"label": c.criterion_label, "max_score": flt(c.max_score), "guidance": c.guidance_text or ""} for c in (rubric.criteria if rubric else [])]
 	max_total = sum(c["max_score"] for c in criteria)
 	pass_percent = flt(rubric.pass_threshold_percent) if rubric else 50

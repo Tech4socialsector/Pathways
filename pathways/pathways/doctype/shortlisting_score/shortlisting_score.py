@@ -6,6 +6,8 @@ from frappe import _
 from frappe.utils import flt
 from frappe.model.document import Document
 
+from pathways.utils.rubric import get_rubric_name
+
 
 class ShortlistingScore(Document):
 	def validate(self):
@@ -40,28 +42,15 @@ class ShortlistingScore(Document):
 		if not self.application:
 			return
 
-		track = frappe.db.get_value(
-			"Job Opening",
-			frappe.db.get_value("Application", self.application, "job_opening"),
-			"track",
-		)
-		if not track:
+		# A saved score keeps its rubric; a new one takes the job's rubric
+		# (see pathways.utils.rubric), the same one the card scored on.
+		if not self.rubric:
+			job_opening = frappe.db.get_value("Application", self.application, "job_opening")
+			self.rubric = get_rubric_name(job_opening, "Shortlisting")
+		if not self.rubric or self.criteria:
 			return
 
-		rubric_name = frappe.db.get_value(
-			"Scoring Rubric Template",
-			{"track": track, "stage": "Shortlisting", "is_active": 1},
-			"name",
-		)
-		if not rubric_name:
-			return
-
-		self.rubric = rubric_name
-
-		if self.criteria:
-			return
-
-		rubric = frappe.get_doc("Scoring Rubric Template", rubric_name)
+		rubric = frappe.get_doc("Scoring Rubric Template", self.rubric)
 		if rubric.scoring_mode != "Weighted Score":
 			return
 

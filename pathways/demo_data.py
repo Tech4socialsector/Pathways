@@ -363,11 +363,21 @@ def _quiet_mail():
 	place so their Communication Log and records exist right away."""
 	real_sendmail = frappe.sendmail
 	frappe.sendmail = lambda *args, **kwargs: None
+	# Frappe throttles User inserts by counting users created in the hour
+	# before "now". The clock is frozen at past dates here, so every real
+	# user made since then counts and candidate portal accounts get
+	# "Throttled". Lift the limit for this process only.
+	real_limit = frappe.local.conf.get("throttle_user_limit")
+	frappe.local.conf["throttle_user_limit"] = 1_000_000
 	try:
 		with _inline_jobs(("pathways.",)):
 			yield
 	finally:
 		frappe.sendmail = real_sendmail
+		if real_limit is None:
+			frappe.local.conf.pop("throttle_user_limit", None)
+		else:
+			frappe.local.conf["throttle_user_limit"] = real_limit
 		frappe.set_user("Administrator")
 
 

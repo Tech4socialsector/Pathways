@@ -43,7 +43,10 @@ Do this once before the first live recruitment.
 5. **Master Setup templates:**
    - **Appointment Order Templates**: 5 are seeded (Permanent non-teaching, Consultant, Faculty, Research/Project, Contract). Edit the wording or add more.
    - **Reference Check Templates**: Admin, Faculty and Research question sets, taken from the existing forms.
-   - **Scoring Rubrics**: shortlisting, HR interaction and final interview rubrics per track.
+   - **Scoring Rubrics**: shortlisting, HR interaction and final interview rubrics per track. Each criterion has a label, a max score and guidance text shown to the scorer.
+     - **Position-wise rubric:** set **Position** on a rubric to use its criteria only for that position's jobs; leave it blank for the track's default. Only one active rubric per track + stage + position.
+     - **Which rubric a job uses:** the rubric its scores for that stage already use, else the active rubric for its position, else the track's. A rubric added mid-recruitment applies to new jobs only, so one job's candidates are never scored on two different sets of criteria.
+     - **Once used, a rubric's criteria are locked** (labels, max scores, track, stage, position). Guidance text, pass threshold and Active can still change. For new criteria, create a new rubric and deactivate the old one; jobs already scoring keep the old one.
    - **Document Type Master**: which onboarding documents each joiner must upload (*Used In = Onboarding/Both*).
 6. **Google Meet** (optional): Settings → Google Meet tab, if interview links and calendar blocks should be created automatically.
 
@@ -76,6 +79,8 @@ Do this once before the first live recruitment.
    - **Export** gives the data dump.
    - **Download Documents** gives a ZIP split into CV / SOP / Writing Sample folders.
 3. **Committee:** mark each candidate **Eligible** or **Not eligible** (with a reason), then score the eligible ones on the shortlisting sheet (step 11).
+   - Scores per track: **Admin** and **Research**: Education, SOP / Experience and Overall, best score 4 each (total 12, as in the Scoring Sheet); **Faculty**: Education, Publications, Teaching and Administrative Experience (total 70). Remarks are required for every decision.
+   - The criteria come from the job's *Shortlisting* Scoring Rubric (its position's, else its track's; Master Setup → Scoring Rubrics). The card names the rubric under the criteria. Admin decisions saved before scoring was added show as unscored until someone edits them.
 4. **PNCO / Recruiter** (step 12): the Shortlisting card shows progress against the 1:5 target. Finalise the shortlist.
 5. **Recruiter:** **Send regrets** in the Shortlisting card emails everyone not eligible or not shortlisted, once each.
 

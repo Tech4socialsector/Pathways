@@ -5,6 +5,8 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from pathways.utils.rubric import get_rubric, stage_for_round
+
 
 class InterviewAssessment(Document):
 	def validate(self):
@@ -37,11 +39,16 @@ class InterviewAssessment(Document):
 			self.hr_outcome = None
 
 	def populate_rubric_criteria(self):
-		if not self.interview or self.criteria:
+		if not self.interview:
 			return
-		rubric = interview_rubric(self.interview)
-		if not rubric:
+		# Recorded once: the job's later assessments keep this rubric
+		# (pathways.utils.rubric), and the print reads its guidance.
+		if not self.rubric:
+			rubric = interview_rubric(self.interview)
+			self.rubric = rubric.name if rubric else None
+		if self.criteria or not self.rubric:
 			return
+		rubric = frappe.get_doc("Scoring Rubric Template", self.rubric)
 		for row in rubric.criteria:
 			self.append(
 				"criteria",
@@ -57,19 +64,10 @@ class InterviewAssessment(Document):
 		self.score_percent = round(self.total_score * 100 / self.max_score, 2) if self.max_score else 0
 
 
-# Interview round -> the Scoring Rubric Template stage it is scored on.
-ROUND_STAGE = {"HR Interaction": "HR Interaction", "Final": "Final Interview"}
-
-
 def interview_rubric(interview):
-	"""The active rubric of the interview's job track for its round: the
-	HR assessment sheet for Round 1, the Interview Assessment Form for the
-	final interview."""
+	"""The rubric the interview's job is scored on for its round: the HR
+	assessment sheet for Round 1, the Interview Assessment Form for the
+	final interview (see pathways.utils.rubric for which one)."""
 	application, round_type = frappe.db.get_value("Interview", interview, ["application", "round_type"]) or (None, None)
 	job_opening = frappe.db.get_value("Application", application, "job_opening") if application else None
-	track = frappe.db.get_value("Job Opening", job_opening, "track") if job_opening else None
-	if not track:
-		return None
-	stage = ROUND_STAGE.get(round_type, "Final Interview")
-	name = frappe.db.get_value("Scoring Rubric Template", {"track": track, "stage": stage, "is_active": 1}, "name")
-	return frappe.get_doc("Scoring Rubric Template", name) if name else None
+	return get_rubric(job_opening, stage_for_round(round_type))

@@ -148,7 +148,7 @@ INACTIVE_LINK_GUARDS = {
 	"Pathways Department": ["parent_department"],
 	"Pathways Designation": ["track"],
 	"Document Type Master": ["track"],
-	"Scoring Rubric Template": ["track"],
+	"Scoring Rubric Template": ["track", "position"],
 	"Approval Chain Template": ["track"],
 	"Appointment Order Template": ["track"],
 	"Offer Appointment Order": ["appointment_order_template"],
@@ -262,12 +262,24 @@ def on_trash(doc, method=None):
 	from frappe.desk.form.linked_with import get_linked_docs, get_linked_doctypes
 
 	links = get_linked_docs(doc.doctype, doc.name, get_linked_doctypes(doc.doctype))
-	first = next(((dt, rows[0]) for dt, rows in links.items() if rows), None)
+	# Logs and bookkeeping (e.g. User Activity Log) don't stop a delete in
+	# Frappe's own check either.
+	ignored = set(frappe.get_hooks("ignore_links_on_delete"))
+	first = None
+	for reference_doctype, found in links.items():
+		if reference_doctype in ignored:
+			continue
+		# Frappe 16.61+: {"docs": [...], "hidden_count": n}; older: [...].
+		docs = (found.get("docs") or []) if isinstance(found, dict) else (found or [])
+		hidden = found.get("hidden_count") if isinstance(found, dict) else 0
+		if docs or hidden:
+			first = (reference_doctype, docs[0].get("name") if docs else None)
+			break
 	if not first:
 		return
 
-	reference_doctype, row = first
-	example = f"{_(reference_doctype)} {row.get('name')}"
+	reference_doctype, reference_name = first
+	example = f"{_(reference_doctype)} {reference_name}" if reference_name else _(reference_doctype)
 	message = _("This {0} is currently used by existing recruitment records (for example, {1}) and cannot be deleted.").format(
 		_(_singular(master)), example
 	)

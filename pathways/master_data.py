@@ -797,7 +797,15 @@ FACULTY_SHORTLISTING_GUIDANCE = {
 	"Administrative Experience": "Points per administrative / institutional post held, up to 5.",
 }
 
-DOMAIN_KNOWLEDGE = "Does the candidate demonstrate knowledge of their {0}? Does the candidate organise their ideas and arguments well?"
+# Workflow folder "Scoring Sheet": Admin shortlisting, best score 4 each,
+# total (1 + 2 + 3) out of 12.
+ADMIN_SHORTLISTING_CRITERIA = [
+	("Education", 4, "Reference: CV"),
+	("Statement of Purpose (SOP)", 4, "Reference: SOP"),
+	("Overall", 4, "Reference: CV"),
+]
+
+DOMAIN_KNOWLEDGE ="Does the candidate demonstrate knowledge of their {0}? Does the candidate organise their ideas and arguments well?"
 RESPONSES = "Does the candidate listen carefully and understand questions posed? Does the candidate respond adequately to the questions posed?"
 SUITABILITY_STAFF = "Is the candidate likely to contribute to NLSIU? Is the candidate's attitude suitable for the role and for NLSIU?"
 SUITABILITY_FACULTY = (
@@ -819,7 +827,7 @@ SCORING_RUBRICS = [
 		"track": "Admin",
 		"stage": "Shortlisting",
 		"scoring_mode": "Weighted Score",
-		"criteria": [],
+		"criteria": ADMIN_SHORTLISTING_CRITERIA,
 	},
 	{
 		"rubric_name": "Admin - Final Interview",

@@ -5,7 +5,7 @@
 track, built from the applications and the committee's decisions:
 
 - Admin:    Shortlisting Sheet (candidate details, screening answers,
-            Ineligible + reason, Shortlisted + remarks)
+            Ineligible + reason, rubric scores + Total, Shortlisted + remarks)
 - Research: Shortlisting Sheet (Assessed by ... rubric scores, Total, Status)
 - Faculty:  Eligibility Check & Scoring, and Post Eligibility Check
             (Consolidated scores of eligible candidates)
@@ -118,6 +118,8 @@ def _criterion_header(c):
 
 def _admin(job, apps, cands):
 	questions, q_cols = _screening(job, apps)
+	criteria = _criteria(job)
+	max_total = sum(flt(c["max_score"]) for c in criteria)
 	columns = [
 		"Sl. No", "Application ID", "Email Address", "Name", "Age", "Gender", "Mobile Number",
 		"Overall work experience (Number of Years)", "Relevant work experience (Number of Years)",
@@ -125,8 +127,10 @@ def _admin(job, apps, cands):
 		"Division / Grade", "Specialization",
 		"Designation", "Name of the employer", "From Date", "To Date", "Key Responsibilities", "Current Notice Period",
 		*q_cols,
-		"Ineligible", "Reason for Ineligibility", "Shortlisted",
-		"Remarks/Comments (Stating the reason for shortlisting & not shortlisting)",
+		"Ineligible", "Reason for Ineligibility",
+		*[_criterion_header(c) for c in criteria],
+		*([f"TOTAL SCORE (BEST SCORE = {max_total:g})"] if criteria else []),
+		"Shortlisted", "Remarks/Comments (Stating the reason for shortlisting & not shortlisting)",
 	]
 	rows = []
 	for i, app in enumerate(apps, 1):
@@ -143,7 +147,11 @@ def _admin(job, apps, cands):
 			app.notice_period or j.notice_period,
 			*_screening_values(app, questions, q_cols),
 			"Yes" if app.eligibility_status == "Not Eligible" else ("No" if app.eligibility_status == "Eligible" else ""),
-			app.eligibility_reason, _decision(app), (score.remarks if score else ""),
+			app.eligibility_reason,
+			*[(score.by_label.get(cr["criterion_label"], "") if score else "") for cr in criteria],
+			# Decisions saved before Admin was scored have no criteria rows: blank, not 0.
+			*([score.total_score if score and score.criteria else ""] if criteria else []),
+			_decision(app), (score.remarks if score else ""),
 		])
 	return [{"title": "Shortlisting Sheet", "columns": columns, "rows": rows}]
 
@@ -386,7 +394,7 @@ def _overall_sheet(jobs):
 			rows.append([
 				job.position or job.name, job.job_title, job.track, job.department, app.application_id, c.get("full_name"),
 				c.get("email"), c.get("mobile_number"), app.application_date, app.eligibility_status or "Pending",
-				app.eligibility_reason, app.status, (score.total_score if score and criteria else ""), best,
+				app.eligibility_reason, app.status, (score.total_score if score and score.criteria else ""), best,
 				_decision(app), (score.remarks if score else ""), (frappe.utils.get_fullname(score.owner) if score else ""),
 				app.regret_sent_on,
 			])

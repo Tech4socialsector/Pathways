@@ -60,3 +60,5 @@ pathways.patches.v1_0.honorarium_to_finance
 pathways.patches.v1_0.portal_login_wording
 pathways.patches.v1_0.portal_login_wording #news-not-each-update
 pathways.patches.v1_0.pathways_admin_full_access
+pathways.patches.v1_0.admin_shortlisting_criteria
+pathways.patches.v1_0.backfill_score_rubrics

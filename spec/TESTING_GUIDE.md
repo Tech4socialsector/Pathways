@@ -135,13 +135,17 @@ Workflow steps 11–12 · Application page → Shortlisting card; job page → S
 - [ ] **7.1** Try to score a Pending or Not Eligible candidate.
   **Expect:** blocked until they're marked Eligible.
 - [ ] **7.2** Faculty or Research job: enter scores, then Shortlist.
-  **Expect:** a score above a criterion's maximum is refused; a confirmation dialog; status Shortlisted; progress and activity update.
-- [ ] **7.3** Admin job: Shortlist or Reject.
-  **Expect:** no score boxes; remarks are required.
+  **Expect:** score boxes start blank and every criterion must be scored; half points (e.g. 42.5) are accepted; a score above a criterion's maximum is refused; remarks are required; a running Total shows under the criteria; a confirmation dialog; status Shortlisted; progress and activity update.
+- [ ] **7.3** Admin job: score Education, Statement of Purpose (SOP) and Overall (out of 4 each), then Shortlist or Reject.
+  **Expect:** a score above 4 is refused; the total shows out of 12; remarks are required. The Shortlisting sheet download has the three score columns and TOTAL SCORE (BEST SCORE = 12). An Admin decision saved before this change shows "Decided before scoring was added".
 - [ ] **7.4** Edit a decision (Edit → change → confirm).
   **Expect:** the status follows the new decision.
 - [ ] **7.5** Job page → Change ratio.
   **Expect:** target = vacancies × ratio; the bar turns orange when over the target.
+- [ ] **7.6** Master Setup → Scoring Rubrics → new rubric: track and stage Shortlisting, **Position** = a position on that track, two criteria. Open an eligible application of a job for that position that has no scores yet.
+  **Expect:** the card shows the new criteria and "Rubric: … (for this position)"; a job of another position still shows the track rubric; a second active rubric for the same position is refused; a position from another track is refused.
+- [ ] **7.7** Score one candidate on that rubric, then try to change a criterion's max score or label in Master Setup.
+  **Expect:** refused ("already been used for N saved score(s)"); guidance text and Active can still be saved. A new rubric added for the position now applies only to new jobs. An unused rubric can be deleted; a used one shows "currently used by existing recruitment records".
 
 ## 8. Regret emails
 

@@ -115,8 +115,9 @@
 
     <SectionCard title="Shortlisting Score" icon="clipboard" :subtitle="editing ? 'Score each criterion, then shortlist or reject' : 'Saved decision'">
       <template #actions>
-        <span v-if="rubric && scored" class="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-700">
-          {{ totalScore }} / {{ maxScore }}
+        <!-- Saved score only; while editing, the total sits under the criteria. -->
+        <span v-if="rubric && scored && !editing && existingScored && canScore" class="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-700">
+          {{ fmt(totalScore) }} / {{ fmt(maxScore) }}
         </span>
       </template>
 
@@ -159,16 +160,19 @@
           <FeatherIcon :name="existing?.is_shortlisted ? 'check-circle' : 'x-circle'" class="h-4 w-4" />
           {{ existing?.is_shortlisted ? 'Shortlisted' : 'Rejected' }}
         </div>
-        <dl v-if="scored" class="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+        <dl v-if="scored && existingScored" class="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
           <div v-for="c in form.criteria" :key="c.criterion_label" class="flex items-center justify-between gap-3 px-3 py-2.5">
             <dt class="text-gray-700">{{ c.criterion_label }}</dt>
-            <dd class="font-semibold text-gray-900">{{ c.score_given }} <span class="font-normal text-gray-400">/ {{ c.max_score }}</span></dd>
+            <dd class="font-semibold text-gray-900">{{ fmt(c.score_given) }} <span class="font-normal text-gray-400">/ {{ fmt(c.max_score) }}</span></dd>
           </div>
         </dl>
         <div v-if="form.remarks" class="text-sm">
           <div class="text-xs text-gray-500">Remarks</div>
           <div class="mt-0.5 whitespace-pre-line text-gray-800">{{ form.remarks }}</div>
         </div>
+        <p v-if="scored && !existingScored" class="text-xs text-gray-500">
+          Decided before scoring was added for this track. Edit to add the scores.
+        </p>
         <Button variant="solid" icon-left="edit-2" :class="BTN_DARK" @click="startEdit">{{ scored ? 'Edit score' : 'Change decision' }}</Button>
       </div>
 
@@ -178,28 +182,44 @@
           Decide from the application; note the reason in the remarks (as in the shortlisting sheet).
         </p>
         <div v-if="scored" class="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
-          <div v-for="(criterion, i) in form.criteria" :key="criterion.criterion_label" class="flex items-center gap-3 px-3 py-2.5">
-            <div class="flex-1 text-sm">
-              <div class="font-medium text-gray-900">{{ criterion.criterion_label }}</div>
-              <div class="text-xs text-gray-500">Out of {{ criterion.max_score }}</div>
+          <div v-for="(criterion, i) in form.criteria" :key="criterion.criterion_label" class="px-3 py-2.5">
+            <div class="flex items-center gap-3">
+              <label :for="`shortlisting-score-${i}`" class="min-w-0 flex-1 text-sm font-medium text-gray-900">
+                {{ criterion.criterion_label }}
+              </label>
+              <div class="flex shrink-0 items-center gap-1.5 text-sm">
+                <input
+                  :id="`shortlisting-score-${i}`"
+                  type="number"
+                  inputmode="decimal"
+                  step="any"
+                  placeholder="–"
+                  class="w-20 rounded-md border-gray-300 px-2 py-1.5 text-right text-sm font-semibold focus:border-brand-700 focus:ring-brand-700"
+                  :class="overMax(criterion) && 'border-red-500 text-red-700'"
+                  :min="0"
+                  :max="criterion.max_score"
+                  :aria-label="criterion.criterion_label"
+                  v-model.number="form.criteria[i].score_given"
+                />
+                <span class="w-9 text-gray-400">/ {{ fmt(criterion.max_score) }}</span>
+              </div>
             </div>
-            <input
-              type="number"
-              class="w-24 rounded-md border-gray-300 px-2 py-1.5 text-right text-sm font-semibold focus:border-brand-700 focus:ring-brand-700"
-              :class="overMax(criterion) && 'border-red-500 text-red-700'"
-              :min="0"
-              :max="criterion.max_score"
-              :aria-label="criterion.criterion_label"
-              v-model.number="form.criteria[i].score_given"
-            />
+            <p v-if="criterion.guidance_text" class="mt-1 text-xs leading-snug text-gray-500">{{ criterion.guidance_text }}</p>
+          </div>
+          <div class="flex items-center justify-between rounded-b-lg bg-gray-50 px-3 py-2.5 text-sm font-semibold text-gray-900">
+            <span>Total</span>
+            <span>{{ fmt(totalScore) }} <span class="font-normal text-gray-400">/ {{ fmt(maxScore) }}</span></span>
           </div>
         </div>
+        <p v-if="scored" class="-mt-2 text-xs text-gray-500">
+          Rubric: {{ rubric.name }}<template v-if="rubric.position"> (for this position)</template>
+        </p>
 
         <FormControl
           label="Remarks"
           type="textarea"
           v-model="form.remarks"
-          :placeholder="scored ? 'Optional notes for the committee' : 'Reason for shortlisting or not shortlisting the candidate'"
+          placeholder="Reason for shortlisting or not shortlisting the candidate"
         />
 
         <ErrorMessage :message="formError" />
@@ -240,7 +260,7 @@
                 {{ confirm.shortlist ? 'Shortlist' : 'Reject' }} {{ review.candidate?.full_name || 'this candidate' }}?
               </h3>
               <p class="mt-1 text-sm text-gray-600">
-                <template v-if="scored">Total score <span class="font-semibold text-gray-900">{{ totalScore }} / {{ maxScore }}</span>.</template>
+                <template v-if="scored">Total score <span class="font-semibold text-gray-900">{{ fmt(totalScore) }} / {{ fmt(maxScore) }}</span>.</template>
                 <template v-if="statusWillChange">
                   The application will move to
                   <span class="font-semibold" :class="confirm.shortlist ? 'text-green-700' : 'text-red-700'">
@@ -293,13 +313,26 @@ const emit = defineEmits(['scored', 'committee-created'])
 
 const canScore = computed(() => !!props.review.shortlisting_committee)
 
+// Blank until scored, so a forgotten criterion isn't saved as 0.
+function isBlank(c) {
+  return c.score_given === '' || c.score_given === null || c.score_given === undefined
+}
+
 function overMax(c) {
+  if (isBlank(c)) return false
   const score = Number(c.score_given)
   return Number.isNaN(score) || score < 0 || score > Number(c.max_score)
 }
 
-// A rubric with no criteria (e.g. Admin) is a decision with remarks, no score.
+// 49.5, not 49.50000001; 50, not 50.0.
+function fmt(value) {
+  return Math.round((Number(value) || 0) * 100) / 100
+}
+
+// A rubric with no criteria is a decision with remarks, no score.
 const scored = computed(() => (props.rubric?.criteria || []).length > 0)
+// A decision saved before its track's rubric had criteria has no scores.
+const existingScored = computed(() => (props.review.existing_shortlisting_score?.criteria || []).length > 0)
 
 const totalScore = computed(() => form.criteria.reduce((sum, c) => sum + (Number(c.score_given) || 0), 0))
 const maxScore = computed(() => form.criteria.reduce((sum, c) => sum + (Number(c.max_score) || 0), 0))
@@ -324,7 +357,8 @@ function resetForm() {
     return {
       criterion_label: c.criterion_label,
       max_score: c.max_score,
-      score_given: existingRow?.score_given ?? 0,
+      guidance_text: c.guidance_text,
+      score_given: existingRow?.score_given ?? '',
     }
   })
 }
@@ -336,6 +370,12 @@ watch(
     editing.value = !existing.value
   },
   { immediate: true },
+)
+
+// A score error is stale once a score changes.
+watch(
+  () => form.criteria.map((c) => c.score_given),
+  () => (formError.value = ''),
 )
 
 function startEdit() {
@@ -388,12 +428,18 @@ const statusWillChange = computed(() => {
 
 function askConfirm(isShortlisted) {
   formError.value = ''
+  const blank = scored.value && form.criteria.find(isBlank)
+  if (blank) {
+    formError.value = `Score every criterion: ${blank.criterion_label} is blank.`
+    return
+  }
   const bad = scored.value && form.criteria.find(overMax)
   if (bad) {
     formError.value = `${bad.criterion_label}: enter a score between 0 and ${bad.max_score}.`
     return
   }
-  if (!scored.value && !form.remarks.trim()) {
+  // Remarks are mandatory on Shortlisting Score, scored or not.
+  if (!form.remarks.trim()) {
     formError.value = 'Add a remark: the reason for shortlisting or not shortlisting.'
     return
   }
@@ -407,7 +453,7 @@ async function confirmSubmit() {
 }
 
 async function submit(isShortlisted) {
-  formError.value = 
+  formError.value = ''
   form.is_shortlisted = isShortlisted
   submitting.value = true
   try {

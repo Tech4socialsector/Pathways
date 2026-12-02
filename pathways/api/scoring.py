@@ -103,19 +103,15 @@ def get_application_for_review(application):
 
 @frappe.whitelist()
 def get_rubric_for_job_opening(job_opening, stage):
-	track = frappe.db.get_value("Job Opening", job_opening, "track")
-	if not track:
-		return None
+	"""The rubric this job is scored on at the stage: see pathways.utils.rubric."""
+	from pathways.utils.rubric import get_rubric
 
-	rubric_name = frappe.db.get_value(
-		"Scoring Rubric Template", {"track": track, "stage": stage, "is_active": 1}, "name"
-	)
-	if not rubric_name:
+	rubric = get_rubric(job_opening, stage)
+	if not rubric:
 		return None
-
-	rubric = frappe.get_doc("Scoring Rubric Template", rubric_name)
 	return {
 		"name": rubric.name,
+		"position": rubric.position,
 		"scoring_mode": rubric.scoring_mode,
 		"pass_threshold_percent": rubric.pass_threshold_percent,
 		"max_total_score": rubric.max_total_score,
@@ -157,14 +153,22 @@ def submit_shortlisting_score(application, shortlisting_committee, is_shortliste
 	score.remarks = remarks
 
 	if criteria:
+		# Rows and best scores come from the active rubric, only the scores
+		# from the client, so a request can't raise a criterion's maximum.
+		# A saved score keeps its own rubric; a new one takes the job's.
+		from pathways.utils.rubric import get_rubric_name
+
+		given = {row.get("criterion_label"): row.get("score_given") for row in criteria if isinstance(row, dict)}
+		score.rubric = score.rubric or get_rubric_name(job_opening, "Shortlisting")
+		rubric = frappe.get_doc("Scoring Rubric Template", score.rubric) if score.rubric else None
 		score.criteria = []
-		for row in criteria:
+		for row in rubric.criteria if rubric else []:
 			score.append(
 				"criteria",
 				{
-					"criterion_label": row.get("criterion_label"),
-					"max_score": row.get("max_score"),
-					"score_given": row.get("score_given"),
+					"criterion_label": row.criterion_label,
+					"max_score": row.max_score,
+					"score_given": frappe.utils.flt(given.get(row.criterion_label)),
 				},
 			)
 
