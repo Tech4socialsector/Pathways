@@ -1,0 +1,73 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-05 12:00:00.000000",
+ "description": "Holds no data. Read on this document type shows the recruitment dashboard (pipeline numbers for every job opening).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "help"
+ ],
+ "fields": [
+  {
+   "fieldname": "help",
+   "fieldtype": "HTML",
+   "label": "Help",
+   "options": "<p>This page holds no data. Grant <b>Read</b> on Pathways Dashboard in Pathways &gt; Settings &gt; Roles &amp; Permissions to show a role the recruitment dashboard.</p>"
+  }
+ ],
+ "hide_toolbar": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Pathways",
+ "name": "Pathways Dashboard",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  },
+  {
+   "read": 1,
+   "role": "Pathways Admin",
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  },
+  {
+   "read": 1,
+   "role": "Pathways Recruiter",
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  },
+  {
+   "read": 1,
+   "role": "Pathways PNCO",
+   "print": 0,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  }
+ ],
+ "read_only": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

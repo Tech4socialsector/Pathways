@@ -71,6 +71,8 @@ export const useSessionStore = defineStore('pathways-session', () => {
   const canManageAccess = computed(() => !!access.value.can_manage_access)
   const canManageSettings = computed(() => !!access.value.can_manage_settings)
   const canViewPipeline = computed(() => !!access.value.can_view_pipeline)
+  // Read on Pathways Dashboard (Roles & Permissions); the server checks it too.
+  const canViewDashboard = computed(() => !!access.value.can_view_dashboard)
   const fullName = computed(() => access.value.full_name || user.value)
   const userImage = computed(() => access.value.user_image || null)
 
@@ -101,6 +103,7 @@ export const useSessionStore = defineStore('pathways-session', () => {
     canManageAccess,
     canManageSettings,
     canViewPipeline,
+    canViewDashboard,
     fullName,
     userImage,
     logout,

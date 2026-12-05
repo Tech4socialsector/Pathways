@@ -123,7 +123,8 @@ onMounted(() => session.fetchRoles())
 
 // Which entries a user sees is decided server-side from Role Permissions
 // (pathways.api.access.get_my_access / MENU_ITEMS): granting a role read
-// on a DocType in Roles & Permissions is what reveals its menu.
+// on a DocType in Roles & Permissions is what reveals its menu. Dashboard
+// follows Read on Pathways Dashboard; without it "/" (logo) shows shortcuts.
 const ALL_ITEMS = [
   { key: 'dashboard', to: '/', label: 'Dashboard', icon: 'home' },
   { key: 'master_setup', to: '/master-setup', label: 'Master Setup', icon: 'sliders' },
@@ -144,7 +145,7 @@ const ALL_ITEMS = [
 ]
 
 const visibleItems = computed(() =>
-  ALL_ITEMS.filter((item) => item.key === 'dashboard' || (item.anyOf || [item.key]).some((key) => session.hasMenu(key))),
+  ALL_ITEMS.filter((item) => (item.anyOf || [item.key]).some((key) => session.hasMenu(key))),
 )
 
 // A page outside its module's path (route meta.sections, e.g. a selection

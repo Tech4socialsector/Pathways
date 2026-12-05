@@ -1,15 +1,15 @@
 <template>
   <StaffLayout>
     <PageHeader title="Dashboard" :subtitle="`Welcome, ${session.fullName}`">
-      <template v-if="session.canViewPipeline" #actions>
+      <template v-if="session.canViewDashboard" #actions>
         <Button variant="ghost" icon-left="refresh-cw" :loading="loading" @click="load">Refresh</Button>
       </template>
     </PageHeader>
     <div class="flex-1 overflow-y-auto bg-gray-50">
       <div v-if="!session.rolesLoaded" class="p-6 text-sm text-gray-500">Loading...</div>
 
-      <!-- Staff without pipeline access: shortcuts -->
-      <div v-else-if="!session.canViewPipeline" class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+      <!-- Staff without dashboard access: shortcuts -->
+      <div v-else-if="!session.canViewDashboard" class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
         <router-link
           v-for="link in shortcuts"
           :key="link.to"
@@ -543,7 +543,7 @@ const shortcuts = computed(() => SHORTCUTS.filter((s) => session.hasMenu(s.key))
 
 onMounted(async () => {
   await session.fetchRoles()
-  if (session.canViewPipeline) load()
+  if (session.canViewDashboard) load()
 })
 
 // Count badge + label + chevron for a Needs Attention item.

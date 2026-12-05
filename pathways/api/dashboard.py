@@ -16,6 +16,16 @@ def require_pipeline_access():
 		frappe.throw(_("You do not have access to recruitment pipeline data."), frappe.PermissionError)
 
 
+def require_dashboard_access():
+	"""The dashboard page has its own permission: Read on Pathways Dashboard
+	(Roles & Permissions), for non-scoped roles only. Like the pipeline
+	endpoints, it aggregates without per-record checks."""
+	from pathways.api.access import can_view_dashboard
+
+	if not can_view_dashboard():
+		frappe.throw(_("You do not have access to the recruitment dashboard."), frappe.PermissionError)
+
+
 def _application_filters(track=None, job_opening=None, department=None, from_date=None, to_date=None):
 	filters = {}
 	if job_opening:
@@ -179,7 +189,7 @@ def get_recruiter_summary():
 	"""Recruiter-scoped operational dashboard — pending action items
 	across the pipeline for the logged-in recruiter's view.
 	"""
-	require_pipeline_access()
+	require_dashboard_access()
 	open_jobs = frappe.db.count("Job Opening", {"status": "Advertised"})
 	pending_screening = frappe.db.count("Application", {"status": ["in", ["Submitted", "Under Review"]]})
 
@@ -248,7 +258,7 @@ def get_drilldown(bucket, track=None, job_opening=None, department=None, from_da
 	"offers_awaiting"). Rows: application name/id, candidate, job, status,
 	date, plus a `detail` line where the bucket has one.
 	"""
-	require_pipeline_access()
+	require_dashboard_access()
 	if filters:
 		filters, _ = build_filters(filters)
 	else:
@@ -408,7 +418,7 @@ def _jd_status(job, now):
 
 @frappe.whitelist()
 def get_dashboard(filters=None):
-	require_pipeline_access()
+	require_dashboard_access()
 	from frappe.utils import getdate, now_datetime
 
 	from pathways.api.scoring import shortlisting_summary

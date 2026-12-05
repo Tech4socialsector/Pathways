@@ -58,6 +58,7 @@ PROTECTED_ROLES = {"Administrator", "Guest", "All", "Desk User", MANAGER_ROLE}
 # Roles & Permissions screen shows this mapping, so granting "read" on a
 # DocType visibly grants the menu.
 MENU_ITEMS = (
+	{"key": "dashboard", "label": "Dashboard", "doctype": "Pathways Dashboard"},
 	{"key": "jobs", "label": "Job Openings", "doctype": "Job Opening"},
 	{"key": "candidates", "label": "Candidate Master", "doctype": "Candidate"},
 	{"key": "applications", "label": "Applications", "doctype": "Application"},
@@ -69,6 +70,17 @@ MENU_ITEMS = (
 	{"key": "honorarium", "label": "Panel Honorarium", "doctype": "Panel Honorarium"},
 	{"key": "communications", "label": "Communications", "doctype": "Communication Log"},
 )
+# Holds no data: only Read means anything ("this role sees the dashboard").
+# The dashboard sums up every application, so committee members and other
+# record-scoped roles cannot be given it.
+DASHBOARD_DOCTYPE = "Pathways Dashboard"
+VIEW_ONLY_DOCTYPES = {DASHBOARD_DOCTYPE}
+
+
+def can_view_dashboard(user=None):
+	from pathways.permissions import has_full_access
+
+	return has_full_access(DASHBOARD_DOCTYPE, user)
 
 
 # ------------------------------------------------------------- my access
@@ -99,6 +111,10 @@ def get_my_access():
 	doctypes = {}
 	if is_staff:
 		for item in MENU_ITEMS:
+			if item["doctype"] == DASHBOARD_DOCTYPE:
+				if can_view_dashboard():
+					menu.append(item["key"])
+				continue
 			perms = _doctype_perms(item["doctype"])
 			doctypes[item["doctype"]] = perms
 			if perms["read"]:
@@ -142,6 +158,7 @@ def get_my_access():
 		"menu": menu,
 		"doctypes": doctypes,
 		"can_view_pipeline": pipeline,
+		"can_view_dashboard": "dashboard" in menu,
 		"can_manage_access": bool(all_roles & set(ACCESS_ROLES)),
 		"can_manage_settings": bool(doctypes.get("Pathways Settings", {}).get("write")),
 	}
@@ -268,6 +285,7 @@ def get_access_matrix():
 				"is_submittable": cint(dt.is_submittable),
 				"is_single": cint(dt.issingle),
 				"menus": menu_by_doctype.get(dt.name, []),
+				"view_only": int(dt.name in VIEW_ONLY_DOCTYPES),
 				"customised": dt.name in customised,
 			}
 			for dt in doctypes
@@ -317,6 +335,12 @@ def set_role_permission(doctype, role, ptype, value):
 		allowed -= set(SUBMIT_PTYPES)
 	if meta.issingle:
 		allowed -= {"create", "delete"}
+	if doctype in VIEW_ONLY_DOCTYPES:
+		allowed = {"read"}
+		if cint(value) and role in SCOPED_ROLES:
+			frappe.throw(
+				_("{0} only sees its own records, so it cannot be given the dashboard, which covers every application.").format(role)
+			)
 	if ptype not in allowed:
 		frappe.throw(_("{0} does not support the {1} permission.").format(doctype, _(ptype.title())))
 

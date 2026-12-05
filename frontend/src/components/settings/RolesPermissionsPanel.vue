@@ -85,6 +85,7 @@
           <div class="mb-3 shrink-0 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
             <b>Read</b> on a document type also shows its menu in the sidebar. Turning a permission on adds what
             it depends on (e.g. Amend → Cancel → Submit → Write → Read); turning one off removes what depends on it.
+            <b>Read</b> on Pathways Dashboard shows the recruitment dashboard (numbers for every application).
             Who approves Green Sheets is set in Master Setup &rsaquo; Approval Chains, not here.
           </div>
 
@@ -120,7 +121,8 @@
                       type="checkbox"
                       class="h-4 w-4 rounded border-gray-300 disabled:opacity-40"
                       :checked="isGranted(dt.name, p)"
-                      :disabled="!selected.editable || selected.system_manager_only || isBusy(dt.name)"
+                      :disabled="!selected.editable || selected.system_manager_only || isBusy(dt.name) || (dt.view_only && selected.row_scoped && !isGranted(dt.name, p))"
+                      :title="dt.view_only && selected.row_scoped ? 'Roles that only see their own records cannot be given the dashboard' : undefined"
                       :aria-label="`${ptypeLabel(p)} ${dt.name}`"
                       @change="toggle(dt.name, p, $event.target.checked)"
                     />
@@ -331,6 +333,8 @@ function selectRole(role) {
 
 // ----- permissions
 function applies(dt, p) {
+  // Pathways Dashboard holds no data: Read alone shows the dashboard.
+  if (dt.view_only) return p === 'read'
   if (['submit', 'cancel', 'amend'].includes(p)) return !!dt.is_submittable
   if (['create', 'delete'].includes(p)) return !dt.is_single
   return true
