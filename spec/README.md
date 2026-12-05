@@ -12,6 +12,7 @@ All guides and release documentation for the `pathways` app.
 - [Committee job access](access/committee-job-access.md) — committee members open their job page and the ad (also once closed)
 - [Applications list](applications/application-list.md) — staff Applications page; names (not IDs) for committee members
 - [Application detail: Progress](applications/application-detail.md) — Progress bar and Next step for System Manager / Pathways Admin only
+- [Shortlisting: member scores](shortlisting/member-scores.md) — each member scores, the sheet shows the average, the panel decides
 
 ## Releases
 - [Release Process](RELEASE_PROCESS.md)

@@ -49,6 +49,7 @@ def get_application_for_review(application):
 			}
 
 	return {
+		**_member_scoring(app, shortlisting_committee),
 		"name": app.name,
 		"application_id": app.application_id,
 		"job_opening": app.job_opening,
@@ -101,6 +102,39 @@ def get_application_for_review(application):
 	}
 
 
+def _member_scoring(app, committee):
+	"""Each member's scores, the caller's own, their average and who on the
+	committee has scored. Only for those who may shortlist this job."""
+	from pathways.utils.member_scores import average, rubric_criteria, scores_for
+	from pathways.utils.rubric import get_rubric_name
+
+	empty = {"member_scores": [], "my_score": None, "average": None, "committee_members": [], "can_score": False}
+	if not committee or not can_shortlist(app.job_opening):
+		return empty
+	user = frappe.session.user
+	members = scores_for([app.name]).get(app.name) or []
+	rubric = frappe.db.get_value("Shortlisting Score", {"application": app.name}, "rubric") or get_rubric_name(
+		app.job_opening, "Shortlisting"
+	)
+	scored = {m["member"] for m in members}
+	roster = frappe.get_all(
+		"Committee Member Row",
+		filters={"parenttype": "Shortlisting Committee", "parent": committee},
+		fields=["member"],
+		order_by="idx asc",
+	)
+	return {
+		"member_scores": members,
+		"my_score": next((m for m in members if m["member"] == user), None),
+		"average": average(members, rubric_criteria(rubric)),
+		"committee_members": [
+			{"member": r.member, "member_name": frappe.utils.get_fullname(r.member), "scored": r.member in scored}
+			for r in roster
+		],
+		"can_score": True,
+	}
+
+
 @frappe.whitelist()
 def get_rubric_for_job_opening(job_opening, stage):
 	"""The rubric this job is scored on at the stage: see pathways.utils.rubric."""
@@ -122,11 +156,11 @@ def get_rubric_for_job_opening(job_opening, stage):
 	}
 
 
-@frappe.whitelist()
-def submit_shortlisting_score(application, shortlisting_committee, is_shortlisted, remarks, criteria=None):
-	if isinstance(criteria, str):
-		criteria = frappe.parse_json(criteria)
-
+def _scoring_context(application, shortlisting_committee=None):
+	"""(job_opening, committee) for scoring an application: it must be
+	eligible and its job must have a shortlisting committee."""
+	if not isinstance(application, str) or not frappe.db.exists("Application", application):
+		frappe.throw(_("Application {0} not found.").format(application), frappe.DoesNotExistError)
 	job_opening, eligibility = frappe.db.get_value("Application", application, ["job_opening", "eligibility_status"])
 	if eligibility != "Eligible":
 		frappe.throw(
@@ -143,6 +177,19 @@ def submit_shortlisting_score(application, shortlisting_committee, is_shortliste
 			).format(job_opening),
 			title=_("Shortlisting Committee Missing"),
 		)
+	return job_opening, shortlisting_committee
+
+
+@frappe.whitelist()
+def submit_shortlisting_score(application, shortlisting_committee, is_shortlisted, remarks, criteria=None):
+	"""The panel's decision (Shortlisted yes/no + remarks), recorded by any
+	committee member. Scores sent along are saved as the caller's own member
+	score; the decision then carries the average of all members' scores."""
+	from pathways.utils.member_scores import set_average, upsert_member_score
+
+	if isinstance(criteria, str):
+		criteria = frappe.parse_json(criteria)
+	job_opening, shortlisting_committee = _scoring_context(application, shortlisting_committee)
 
 	existing = frappe.db.exists("Shortlisting Score", {"application": application})
 	score = frappe.get_doc("Shortlisting Score", existing) if existing else frappe.new_doc("Shortlisting Score")
@@ -152,31 +199,23 @@ def submit_shortlisting_score(application, shortlisting_committee, is_shortliste
 	score.is_shortlisted = is_shortlisted
 	score.remarks = remarks
 
-	if criteria:
-		# Rows and best scores come from the active rubric, only the scores
-		# from the client, so a request can't raise a criterion's maximum.
-		# A saved score keeps its own rubric; a new one takes the job's.
-		from pathways.utils.rubric import get_rubric_name
+	# A saved score keeps its own rubric; a new one takes the job's.
+	from pathways.utils.rubric import get_rubric_name
 
-		given = {row.get("criterion_label"): row.get("score_given") for row in criteria if isinstance(row, dict)}
-		score.rubric = score.rubric or get_rubric_name(job_opening, "Shortlisting")
-		rubric = frappe.get_doc("Scoring Rubric Template", score.rubric) if score.rubric else None
-		score.criteria = []
-		for row in rubric.criteria if rubric else []:
-			score.append(
-				"criteria",
-				{
-					"criterion_label": row.criterion_label,
-					"max_score": row.max_score,
-					"score_given": frappe.utils.flt(given.get(row.criterion_label)),
-				},
-			)
+	score.rubric = score.rubric or get_rubric_name(job_opening, "Shortlisting")
 
 	# check_permission reads shortlisting_committee off the doc, so it only
 	# works once that field is set above — this is what actually restricts
 	# submission to a member of THIS job opening's committee (has_permission
 	# hook in permissions.py), not just anyone holding the committee role.
 	score.check_permission("write" if existing else "create")
+
+	if criteria:
+		# Rows and best scores come from the rubric, only the scores from
+		# the client, so a request can't raise a criterion's maximum.
+		upsert_member_score(application, shortlisting_committee, score.rubric, criteria)
+	# The decision shows the members' average (unchanged when nobody scored).
+	set_average(score)
 
 	if existing:
 		score.save(ignore_permissions=True)
@@ -186,6 +225,28 @@ def submit_shortlisting_score(application, shortlisting_committee, is_shortliste
 	status = apply_shortlisting_decision(score)
 	commit()
 	return {"name": score.name, "status": status}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_my_shortlisting_score(application: str, criteria: str | list, remarks: str | None = None):
+	"""A committee member saves their own rubric scores for a candidate. The
+	decision (Shortlist / Reject) is separate; the application's status does
+	not change here. A decision already recorded picks up the new average."""
+	from pathways.utils.member_scores import refresh_decision, rubric_criteria, upsert_member_score
+	from pathways.utils.rubric import get_rubric_name
+
+	job_opening, committee = _scoring_context(application)
+	if not can_shortlist(job_opening):
+		frappe.throw(_("Only the shortlisting committee for this job can score its candidates."), frappe.PermissionError)
+	rubric = frappe.db.get_value("Shortlisting Score", {"application": application}, "rubric") or get_rubric_name(
+		job_opening, "Shortlisting"
+	)
+	if not rubric_criteria(rubric):
+		frappe.throw(_("This job's shortlisting rubric has no criteria to score."))
+	doc = upsert_member_score(application, committee, rubric, criteria, remarks=remarks)
+	refresh_decision(application)
+	commit()
+	return {"name": doc.name, "total_score": doc.total_score}
 
 
 # Statuses a shortlisting decision may move an application out of: once a

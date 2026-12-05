@@ -113,11 +113,19 @@
       </template>
     </Dialog>
 
-    <SectionCard title="Shortlisting Score" icon="clipboard" :subtitle="editing ? 'Score each criterion, then shortlist or reject' : 'Saved decision'">
+    <SectionCard
+      title="Shortlisting Score"
+      icon="clipboard"
+      :subtitle="editing ? 'Your scores, then the panel decision' : 'Members\' scores and the panel decision'"
+    >
       <template #actions>
-        <!-- Saved score only; while editing, the total sits under the criteria. -->
-        <span v-if="rubric && scored && !editing && existingScored && canScore" class="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-700">
-          {{ fmt(totalScore) }} / {{ fmt(maxScore) }}
+        <!-- The members' average; while editing, your own total sits under the criteria. -->
+        <span
+          v-if="rubric && scored && !editing && review.average && canScore"
+          class="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold text-brand-700"
+          title="Average of the members' scores"
+        >
+          {{ fmt(review.average.total) }} / {{ fmt(maxScore) }} avg
         </span>
       </template>
 
@@ -151,29 +159,37 @@
         <p class="mt-0.5">Shortlisting scores are given only to candidates marked eligible above.</p>
       </div>
 
-      <!-- Saved: read-only until "Edit score" -->
+      <!-- Saved: read-only until "Edit" -->
       <div v-else-if="!editing" class="flex flex-col gap-4">
         <div
+          v-if="existing"
           class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold"
-          :class="existing?.is_shortlisted ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'"
+          :class="existing.is_shortlisted ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'"
         >
-          <FeatherIcon :name="existing?.is_shortlisted ? 'check-circle' : 'x-circle'" class="h-4 w-4" />
-          {{ existing?.is_shortlisted ? 'Shortlisted' : 'Rejected' }}
+          <FeatherIcon :name="existing.is_shortlisted ? 'check-circle' : 'x-circle'" class="h-4 w-4" />
+          {{ existing.is_shortlisted ? 'Shortlisted' : 'Rejected' }}
+          <span class="ml-auto text-xs font-normal opacity-80">Panel decision</span>
         </div>
-        <dl v-if="scored && existingScored" class="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
-          <div v-for="c in form.criteria" :key="c.criterion_label" class="flex items-center justify-between gap-3 px-3 py-2.5">
-            <dt class="text-gray-700">{{ c.criterion_label }}</dt>
-            <dd class="font-semibold text-gray-900">{{ fmt(c.score_given) }} <span class="font-normal text-gray-400">/ {{ fmt(c.max_score) }}</span></dd>
-          </div>
-        </dl>
-        <div v-if="form.remarks" class="text-sm">
+        <div v-else class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+          <FeatherIcon name="clock" class="h-4 w-4" />
+          No panel decision yet
+        </div>
+        <MemberScoresCard
+          v-if="scored"
+          :criteria="form.criteria"
+          :average="review.average"
+          :members="review.member_scores || []"
+          :committee-members="review.committee_members || []"
+          :current-user="session.user || ''"
+        />
+        <div v-if="existing?.remarks" class="text-sm">
           <div class="text-xs text-gray-500">Remarks</div>
-          <div class="mt-0.5 whitespace-pre-line text-gray-800">{{ form.remarks }}</div>
+          <div class="mt-0.5 whitespace-pre-line text-gray-800">{{ existing.remarks }}</div>
         </div>
-        <p v-if="scored && !existingScored" class="text-xs text-gray-500">
-          Decided before scoring was added for this track. Edit to add the scores.
+        <p v-if="scored && existing && !existingScored" class="text-xs text-gray-500">
+          Decided before scoring was added for this track. Edit to add your scores.
         </p>
-        <Button variant="solid" icon-left="edit-2" :class="BTN_DARK" @click="startEdit">{{ scored ? 'Edit score' : 'Change decision' }}</Button>
+        <Button variant="solid" icon-left="edit-2" :class="BTN_DARK" @click="startEdit">{{ editLabel }}</Button>
       </div>
 
       <!-- Editing -->
@@ -181,6 +197,7 @@
         <p v-if="!scored" class="text-sm text-gray-600">
           Decide from the application; note the reason in the remarks (as in the shortlisting sheet).
         </p>
+        <div v-if="scored" class="-mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Your scores</div>
         <div v-if="scored" class="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
           <div v-for="(criterion, i) in form.criteria" :key="criterion.criterion_label" class="px-3 py-2.5">
             <div class="flex items-center gap-3">
@@ -207,13 +224,20 @@
             <p v-if="criterion.guidance_text" class="mt-1 text-xs leading-snug text-gray-500">{{ criterion.guidance_text }}</p>
           </div>
           <div class="flex items-center justify-between rounded-b-lg bg-gray-50 px-3 py-2.5 text-sm font-semibold text-gray-900">
-            <span>Total</span>
+            <span>Your total</span>
             <span>{{ fmt(totalScore) }} <span class="font-normal text-gray-400">/ {{ fmt(maxScore) }}</span></span>
           </div>
         </div>
         <p v-if="scored" class="-mt-2 text-xs text-gray-500">
-          Rubric: {{ rubric.name }}<template v-if="rubric.position"> (for this position)</template>
+          Rubric: {{ rubric.name }}<template v-if="rubric.position"> (for this position)</template>.
+          Each member scores separately; the panel sees the average.
         </p>
+        <div v-if="scored" class="flex flex-wrap items-center gap-2">
+          <Button variant="solid" icon-left="save" :class="BTN_BRAND" :loading="savingMine" @click="saveMine">Save my score</Button>
+          <span class="text-xs text-gray-500">Saves your scores only; the decision stays as it is.</span>
+        </div>
+
+        <div class="border-t border-gray-100 pt-3 text-xs font-bold uppercase tracking-wide text-gray-500">Panel decision</div>
 
         <FormControl
           label="Remarks"
@@ -260,7 +284,8 @@
                 {{ confirm.shortlist ? 'Shortlist' : 'Reject' }} {{ review.candidate?.full_name || 'this candidate' }}?
               </h3>
               <p class="mt-1 text-sm text-gray-600">
-                <template v-if="scored">Total score <span class="font-semibold text-gray-900">{{ fmt(totalScore) }} / {{ fmt(maxScore) }}</span>.</template>
+                <template v-if="scored && confirm.sendScores">Your score <span class="font-semibold text-gray-900">{{ fmt(totalScore) }} / {{ fmt(maxScore) }}</span> is saved with it and counted in the average.</template>
+                <template v-else-if="scored && review.average">Members' average <span class="font-semibold text-gray-900">{{ fmt(review.average.total) }} / {{ fmt(maxScore) }}</span> ({{ review.average.count }} scored).</template>
                 <template v-if="statusWillChange">
                   The application will move to
                   <span class="font-semibold" :class="confirm.shortlist ? 'text-green-700' : 'text-red-700'">
@@ -298,6 +323,8 @@ import { toast } from '@/utils/notify'
 import StatusBadge from './StatusBadge.vue'
 import SectionCard from './SectionCard.vue'
 import CommitteeSetupDialog from './CommitteeSetupDialog.vue'
+import MemberScoresCard from '@/components/shortlisting/MemberScoresCard.vue'
+import { useSessionStore } from '@/stores/session'
 import dayjs from 'dayjs'
 import { BTN_BRAND, BTN_DANGER, BTN_DARK, BTN_SUCCESS } from '@/utils/buttonStyles'
 import { scoringService } from '@/services/scoring'
@@ -311,7 +338,12 @@ const props = defineProps({
 
 const emit = defineEmits(['scored', 'committee-created'])
 
+const session = useSessionStore()
 const canScore = computed(() => !!props.review.shortlisting_committee)
+const editLabel = computed(() => {
+  if (!scored.value) return 'Change decision'
+  return props.review.my_score ? 'Edit my score or decision' : existing.value ? 'Add my score or change decision' : 'Score this candidate'
+})
 
 // Blank until scored, so a forgotten criterion isn't saved as 0.
 function isBlank(c) {
@@ -340,8 +372,10 @@ const maxScore = computed(() => form.criteria.reduce((sum, c) => sum + (Number(c
 const submitting = ref(false)
 const formError = ref('')
 const existing = computed(() => props.review.existing_shortlisting_score)
-// Saved scores open read-only; "Edit score" switches to the inputs.
-const editing = ref(!existing.value)
+// Opens on the inputs only while nobody has scored or decided; otherwise on
+// the panel's scores, with "Edit" / "Score this candidate" for the inputs.
+const startsEditing = () => !existing.value && !props.review.average && !props.review.my_score
+const editing = ref(startsEditing())
 
 const form = reactive({
   is_shortlisted: null,
@@ -349,25 +383,24 @@ const form = reactive({
   criteria: [],
 })
 
+// The inputs hold the user's own scores; remarks are the panel decision's.
 function resetForm() {
   const existing = props.review.existing_shortlisting_score
+  const mine = props.review.my_score?.scores || {}
   form.remarks = existing?.remarks || ''
-  form.criteria = (props.rubric?.criteria || []).map((c) => {
-    const existingRow = existing?.criteria?.find((r) => r.criterion_label === c.criterion_label)
-    return {
-      criterion_label: c.criterion_label,
-      max_score: c.max_score,
-      guidance_text: c.guidance_text,
-      score_given: existingRow?.score_given ?? '',
-    }
-  })
+  form.criteria = (props.rubric?.criteria || []).map((c) => ({
+    criterion_label: c.criterion_label,
+    max_score: c.max_score,
+    guidance_text: c.guidance_text,
+    score_given: mine[c.criterion_label] ?? '',
+  }))
 }
 
 watch(
   () => [props.review, props.rubric],
   () => {
     resetForm()
-    editing.value = !existing.value
+    editing.value = startsEditing()
   },
   { immediate: true },
 )
@@ -418,7 +451,7 @@ function formatDateTime(value) {
 }
 
 // ----- confirm before a decision is saved
-const confirm = reactive({ open: false, shortlist: true })
+const confirm = reactive({ open: false, shortlist: true, sendScores: false })
 // Mirrors api.scoring.SHORTLISTING_STAGE: past it, a decision keeps the status.
 const SHORTLISTING_STAGE = ['Submitted', 'Under Review', 'Shortlisted', 'Not Selected']
 const statusWillChange = computed(() => {
@@ -426,16 +459,27 @@ const statusWillChange = computed(() => {
   return SHORTLISTING_STAGE.includes(props.review.status) && props.review.status !== target
 })
 
+// Your scores: all criteria, each within its best score. Returns an error or ''.
+function scoreError() {
+  const blank = form.criteria.find(isBlank)
+  if (blank) return `Score every criterion: ${blank.criterion_label} is blank.`
+  const bad = form.criteria.find(overMax)
+  if (bad) return `${bad.criterion_label}: enter a score between 0 and ${bad.max_score}.`
+  return ''
+}
+
 function askConfirm(isShortlisted) {
   formError.value = ''
-  const blank = scored.value && form.criteria.find(isBlank)
-  if (blank) {
-    formError.value = `Score every criterion: ${blank.criterion_label} is blank.`
-    return
-  }
-  const bad = scored.value && form.criteria.find(overMax)
-  if (bad) {
-    formError.value = `${bad.criterion_label}: enter a score between 0 and ${bad.max_score}.`
+  // Decide with your scores (all filled in) or on the members' average (all blank).
+  const filled = scored.value ? form.criteria.filter((c) => !isBlank(c)).length : 0
+  if (filled) {
+    const error = scoreError()
+    if (error) {
+      formError.value = error
+      return
+    }
+  } else if (scored.value && !props.review.average) {
+    formError.value = 'Score the candidate first: no member has scored yet.'
     return
   }
   // Remarks are mandatory on Shortlisting Score, scored or not.
@@ -443,7 +487,25 @@ function askConfirm(isShortlisted) {
     formError.value = 'Add a remark: the reason for shortlisting or not shortlisting.'
     return
   }
-  Object.assign(confirm, { open: true, shortlist: !!isShortlisted })
+  Object.assign(confirm, { open: true, shortlist: !!isShortlisted, sendScores: filled > 0 })
+}
+
+// Your own scores only: no decision, no status change.
+const savingMine = ref(false)
+async function saveMine() {
+  formError.value = scoreError()
+  if (formError.value) return
+  savingMine.value = true
+  try {
+    await scoringService.saveMyShortlistingScore(props.review.name, form.criteria)
+    editing.value = false
+    toast({ title: 'Your score is saved.', icon: 'check', iconClasses: 'text-green-500' })
+    emit('scored')
+  } catch (e) {
+    formError.value = e?.messages?.[0] || 'Could not save your score.'
+  } finally {
+    savingMine.value = false
+  }
 }
 
 // Close either way: a failure shows its message in the card, under the scores.
@@ -462,7 +524,7 @@ async function submit(isShortlisted) {
       shortlisting_committee: props.review.shortlisting_committee,
       is_shortlisted: isShortlisted,
       remarks: form.remarks,
-      criteria: scored.value ? form.criteria : [],
+      criteria: scored.value && confirm.sendScores ? form.criteria : [],
     })
     editing.value = false
     toast({

@@ -48,11 +48,29 @@ def _qual(app, level):
 
 
 def _score_for(app_name):
+	"""The panel decision with the members' average in its criteria; before a
+	decision, the members' average alone (no remarks). None if nobody scored."""
+	from pathways.utils.member_scores import average, rubric_criteria, scores_for
+	from pathways.utils.rubric import get_rubric_name
+
+	members = scores_for([app_name]).get(app_name) or []
 	name = frappe.db.get_value("Shortlisting Score", {"application": app_name}, "name", order_by="modified desc")
-	if not name:
+	if name:
+		score = frappe.get_doc("Shortlisting Score", name)
+		score.by_label = {c.criterion_label: c.score_given for c in score.criteria or []}
+	elif members:
+		job = frappe.db.get_value("Application", app_name, "job_opening")
+		criteria = rubric_criteria(get_rubric_name(job, "Shortlisting"))
+		avg = average(members, criteria)
+		score = frappe._dict(
+			by_label={k: v for k, v in avg["scores"].items() if v is not None},
+			criteria=criteria, total_score=avg["total"], remarks="", owner=None,
+		)
+	else:
 		return None
-	score = frappe.get_doc("Shortlisting Score", name)
-	score.by_label = {c.criterion_label: c.score_given for c in score.criteria or []}
+	score.assessed_by = ", ".join(m["member_name"] for m in members) or (
+		frappe.utils.get_fullname(score.owner) if score.owner else ""
+	)
 	return score
 
 
@@ -177,7 +195,7 @@ def _research(job, apps, cands):
 		score = _score_for(app.name)
 		pub = (app.publications or [frappe._dict()])[0]
 		rows.append([
-			frappe.utils.get_fullname(score.owner) if score else "", app.application_id, c.email, c.full_name,
+			score.assessed_by if score else "", app.application_id, c.email, c.full_name,
 			_age(c.date_of_birth), c.gender, app.overall_experience_years, app.relevant_experience_years,
 			*_screening_values(app, questions, q_cols), app.eligibility_status or "Pending",
 			ug.degree_name, ug.specialization, ug.percentage_or_cgpa,
@@ -270,7 +288,87 @@ def build_report(job_opening):
 		for c in frappe.get_all("Candidate", filters={"name": ["in", [a.candidate for a in apps] or [""]]}, fields=cand_fields)
 	}
 	layout = LAYOUTS.get(job.track, _admin)
-	return {"job_title": job.job_title, "job_code": job.position or job.name, "track": job.track, "sheets": layout(job, apps, cands)}
+	scoring = _scoring(job, apps, cands)
+	sheets = layout(job, apps, cands)
+	member_sheet = _member_sheet(scoring)
+	return {
+		"job_title": job.job_title,
+		"job_code": job.position or job.name,
+		"track": job.track,
+		"sheets": sheets + ([member_sheet] if member_sheet else []),
+		"scoring": scoring,
+	}
+
+
+def _scoring(job, apps, cands):
+	"""Per candidate: each member's scores, their average and the panel's
+	decision, for the sheet's Scores view."""
+	from pathways.api.scoring import shortlisting_summary
+	from pathways.utils.member_scores import average, rubric_criteria, scores_for
+	from pathways.utils.rubric import get_rubric_name
+
+	criteria = rubric_criteria(get_rubric_name(job.name, "Shortlisting"))
+	by_app = scores_for([a.name for a in apps])
+	decisions = {
+		d.application: d
+		for d in frappe.get_all(
+			"Shortlisting Score",
+			filters={"application": ["in", [a.name for a in apps] or [""]]},
+			fields=["application", "is_shortlisted", "remarks", "total_score"],
+		)
+	}
+	summary = shortlisting_summary(job)
+	roster = [
+		{"member": m["user"], "member_name": m["full_name"] or m["user"]}
+		for m in (summary.get("committee") or {}).get("members", [])
+	]
+	rows = []
+	for app in apps:
+		members = by_app.get(app.name) or []
+		decision = decisions.get(app.name)
+		rows.append(
+			{
+				"application": app.name,
+				"application_id": app.application_id,
+				"candidate_name": cands[app.candidate].full_name,
+				"eligibility": app.eligibility_status or "Pending",
+				"eligibility_reason": app.eligibility_reason or "",
+				"status": app.status,
+				"members": members,
+				"average": average(members, criteria),
+				"decision": None if not decision else ("Shortlisted" if decision.is_shortlisted else "Not shortlisted"),
+				"remarks": decision.remarks if decision else "",
+			}
+		)
+	return {
+		"criteria": criteria,
+		"max_total": sum(c["max_score"] for c in criteria),
+		"committee": roster,
+		"target": summary.get("target"),
+		"ratio": summary.get("ratio"),
+		"rows": rows,
+	}
+
+
+def _member_sheet(scoring):
+	"""Each member's scores and the average, one block per candidate."""
+	criteria = scoring["criteria"]
+	if not criteria or not any(r["members"] for r in scoring["rows"]):
+		return None
+	labels = [c["criterion_label"] for c in criteria]
+	columns = ["Application ID", "Name", "Scored by", *[_criterion_header(c) for c in criteria],
+		f"TOTAL SCORE (BEST SCORE = {scoring['max_total']:g})", "Member's note"]
+	rows = []
+	for r in scoring["rows"]:
+		if not r["members"]:
+			continue
+		for m in r["members"]:
+			who = m["member_name"] + (" (panel score)" if m["panel"] else "")
+			rows.append([r["application_id"], r["candidate_name"], who, *[m["scores"].get(lb, "") for lb in labels], m["total"], m["remarks"]])
+		avg = r["average"]
+		rows.append([r["application_id"], r["candidate_name"], f"AVERAGE ({avg['count']} member(s))",
+			*[avg["scores"].get(lb) if avg["scores"].get(lb) is not None else "" for lb in labels], avg["total"], ""])
+	return {"title": "Member Scores", "columns": columns, "rows": rows}
 
 
 @frappe.whitelist()
@@ -395,7 +493,7 @@ def _overall_sheet(jobs):
 				job.position or job.name, job.job_title, job.track, job.department, app.application_id, c.get("full_name"),
 				c.get("email"), c.get("mobile_number"), app.application_date, app.eligibility_status or "Pending",
 				app.eligibility_reason, app.status, (score.total_score if score and score.criteria else ""), best,
-				_decision(app), (score.remarks if score else ""), (frappe.utils.get_fullname(score.owner) if score else ""),
+				_decision(app), (score.remarks if score else ""), (score.assessed_by if score else ""),
 				app.regret_sent_on,
 			])
 	return {"title": "Overall", "columns": columns, "rows": rows}

@@ -180,4 +180,5 @@ class TestPositionRubric(IntegrationTestCase):
 
 		with self.assertRaises(frappe.LinkExistsError) as raised:
 			delete_master("Scoring Rubric Template", rubric.name)
-		self.assertIn("Shortlisting Score", str(raised.exception))
+		# The first linked record found: the decision or a member's own score.
+		self.assertRegex(str(raised.exception), r"Shortlisting (Member )?Score")

@@ -54,12 +54,18 @@ def active_rubric(track, stage, position=None):
 def rubric_in_use(job_opening, stage):
 	"""The rubric of this job's earliest saved score for the stage."""
 	if stage == "Shortlisting":
+		# Decisions and members' own scores both lock the rubric.
 		rows = frappe.db.sql(
-			"""select s.rubric from `tabShortlisting Score` s
-			inner join `tabApplication` a on a.name = s.application
-			where a.job_opening = %s and coalesce(s.rubric, '') != ''
-			order by s.creation asc limit 1""",
-			job_opening,
+			"""select rubric from (
+				select s.rubric, s.creation from `tabShortlisting Score` s
+				inner join `tabApplication` a on a.name = s.application
+				where a.job_opening = %(job)s and coalesce(s.rubric, '') != ''
+				union all
+				select m.rubric, m.creation from `tabShortlisting Member Score` m
+				inner join `tabApplication` a on a.name = m.application
+				where a.job_opening = %(job)s and coalesce(m.rubric, '') != ''
+			) used order by creation asc limit 1""",
+			{"job": job_opening},
 		)
 	else:
 		# Interviews score any round other than HR on the Final Interview
@@ -77,6 +83,8 @@ def stage_for_round(round_type):
 
 def rubric_usage(rubric):
 	"""How many saved scores (shortlisting and interview) use this rubric."""
-	return frappe.db.count("Shortlisting Score", {"rubric": rubric}) + frappe.db.count(
-		"Interview Assessment", {"rubric": rubric}
+	return (
+		frappe.db.count("Shortlisting Score", {"rubric": rubric})
+		+ frappe.db.count("Shortlisting Member Score", {"rubric": rubric})
+		+ frappe.db.count("Interview Assessment", {"rubric": rubric})
 	)

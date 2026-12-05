@@ -398,6 +398,38 @@ def has_shortlisting_score_permission(doc, user=None, permission_type=None):
 	return False
 
 
+def get_shortlisting_member_score_permission_query_conditions(user):
+	user = user or frappe.session.user
+	if has_full_access("Shortlisting Member Score", user):
+		return ""
+	if SHORTLISTING_ROLE in _roles(user):
+		committees = _committee_names("Shortlisting Committee", user)
+		if committees:
+			return f"`tabShortlisting Member Score`.shortlisting_committee in ({_sql_in(committees)})"
+	return "1=0"
+
+
+def has_shortlisting_member_score_permission(doc, user=None, ptype=None, permission_type=None):
+	"""Committee members read every member's scores for their committee's
+	jobs, and write only their own. (Frappe passes the permission type as
+	`ptype`.)"""
+	permission_type = ptype or permission_type
+	user = user or frappe.session.user
+	if has_full_access("Shortlisting Member Score", user):
+		return True
+	if SHORTLISTING_ROLE not in _roles(user):
+		return False
+	on_committee = bool(
+		frappe.db.exists(
+			"Shortlisting Committee",
+			[["Committee Member Row", "member", "=", user], ["name", "=", doc.shortlisting_committee]],
+		)
+	)
+	if permission_type in (None, "read", "print"):
+		return on_committee
+	return on_committee and doc.member == user
+
+
 def get_interview_assessment_permission_query_conditions(user):
 	user = user or frappe.session.user
 	if has_full_access("Interview Assessment", user):

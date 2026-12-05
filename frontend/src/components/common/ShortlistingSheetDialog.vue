@@ -15,7 +15,22 @@
             <Button variant="ghost" icon="x" @click="isOpen = false" />
           </div>
         </div>
-        <div v-if="report?.sheets?.length > 1" class="flex gap-1 border-b px-4">
+        <!-- Scores: the committee's average and members, the better way to compare.
+             Full sheet: the workflow folder's sheet(s), column for column. -->
+        <div v-if="report && hasScores" class="flex gap-1 border-b bg-gray-50 px-4 pt-2">
+          <button
+            v-for="v in VIEWS"
+            :key="v.key"
+            type="button"
+            class="rounded-t-md px-3 py-2 text-sm"
+            :class="view === v.key ? 'border border-b-white bg-white font-semibold text-brand-700 -mb-px' : 'text-gray-600 hover:text-gray-900'"
+            :aria-pressed="view === v.key"
+            @click="view = v.key"
+          >
+            <FeatherIcon :name="v.icon" class="mr-1 inline h-4 w-4 align-[-3px]" />{{ v.label }}
+          </button>
+        </div>
+        <div v-if="view === 'sheet' && report?.sheets?.length > 1" class="flex gap-1 border-b px-4">
           <button
             v-for="(sh, i) in report.sheets"
             :key="sh.title"
@@ -31,6 +46,7 @@
         <div class="min-h-0 flex-1 overflow-auto">
           <div v-if="reportLoading" class="p-10 text-center text-sm text-gray-500">Loading…</div>
           <div v-else-if="reportError" class="m-6 rounded-md bg-red-50 p-3 text-sm text-red-700">{{ reportError }}</div>
+          <SheetScoresView v-else-if="view === 'scores' && hasScores" :scoring="report.scoring" />
           <table v-else-if="sheet" class="min-w-full border-separate border-spacing-0 text-sm">
             <thead class="sticky top-0 z-10">
               <tr>
@@ -59,9 +75,15 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, Dialog } from 'frappe-ui'
+import { Button, Dialog, FeatherIcon } from 'frappe-ui'
 import { scoringService } from '@/services/scoring'
 import { BTN_BRAND } from '@/utils/buttonStyles'
+import SheetScoresView from '@/components/shortlisting/SheetScoresView.vue'
+
+const VIEWS = [
+  { key: 'scores', label: 'Scores', icon: 'bar-chart-2' },
+  { key: 'sheet', label: 'Full sheet', icon: 'grid' },
+]
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -81,6 +103,9 @@ const reportLoading = ref(false)
 const reportError = ref('')
 const sheetIdx = ref(0)
 const sheet = computed(() => report.value?.sheets?.[sheetIdx.value])
+const view = ref('scores')
+// A rubric with criteria: there are scores to compare.
+const hasScores = computed(() => !!report.value?.scoring?.criteria?.length)
 
 watch(
   () => [props.open, props.jobOpening],
@@ -90,12 +115,14 @@ watch(
     reportLoading.value = true
     reportError.value = ''
     sheetIdx.value = 0
+    view.value = 'scores'
     try {
       report.value = await scoringService.getShortlistingReport(job)
     } catch (e) {
       reportError.value = e?.messages?.[0] || 'Could not load the shortlisting sheet.'
     } finally {
       reportLoading.value = false
+      if (!hasScores.value) view.value = 'sheet'
     }
   },
 )

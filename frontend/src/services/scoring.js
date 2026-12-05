@@ -40,6 +40,10 @@ export const scoringService = {
   sendRegretEmails(jobOpening, groups) {
     return callMethod('pathways.api.scoring.send_regret_emails', { job_opening: jobOpening, groups })
   },
+  // A committee member's own rubric scores; no decision, no status change.
+  saveMyShortlistingScore(application, criteria) {
+    return callMethod('pathways.api.scoring.save_my_shortlisting_score', { application, criteria })
+  },
   submitShortlistingScore(data) {
     return callMethod('pathways.api.scoring.submit_shortlisting_score', data)
   },

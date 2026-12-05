@@ -184,6 +184,7 @@ permission_query_conditions = {
 	"Joining": "pathways.permissions.get_joining_permission_query_conditions",
 	"IT Facilities Provisioning Request": "pathways.permissions.get_it_request_permission_query_conditions",
 	"Shortlisting Score": "pathways.permissions.get_shortlisting_score_permission_query_conditions",
+	"Shortlisting Member Score": "pathways.permissions.get_shortlisting_member_score_permission_query_conditions",
 	"Interview Assessment": "pathways.permissions.get_interview_assessment_permission_query_conditions",
 	"Job Opening": "pathways.permissions.get_job_opening_permission_query_conditions",
 }
@@ -196,6 +197,7 @@ has_permission = {
 	"Joining": "pathways.permissions.has_joining_permission",
 	"IT Facilities Provisioning Request": "pathways.permissions.has_it_request_permission",
 	"Shortlisting Score": "pathways.permissions.has_shortlisting_score_permission",
+	"Shortlisting Member Score": "pathways.permissions.has_shortlisting_member_score_permission",
 	"Interview Assessment": "pathways.permissions.has_interview_assessment_permission",
 	"Job Opening": "pathways.permissions.has_job_opening_permission",
 }
