@@ -413,7 +413,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-23 12:00:00.000000",
+ "modified": "2026-12-05 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pathways",
  "name": "Job Opening",
@@ -475,6 +475,16 @@
    "read": 1,
    "print": 1,
    "role": "Pathways Tagged Colleague"
+  },
+  {
+   "read": 1,
+   "print": 1,
+   "role": "Pathways Shortlisting Committee Member"
+  },
+  {
+   "read": 1,
+   "print": 1,
+   "role": "Pathways Selection Committee Member"
   }
  ],
  "sort_field": "modified",

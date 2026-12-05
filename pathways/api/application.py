@@ -61,6 +61,18 @@ def _get_public_job(job_opening):
 	return job
 
 
+def _get_staff_readable_job(job_opening):
+	"""The Job Opening in any status, for a staff user with read permission
+	on it (Role Permissions + committee/tagged scoping); else None."""
+	user = frappe.session.user
+	if user == "Guest" or frappe.db.get_value("User", user, "user_type") != "System User":
+		return None
+	if not isinstance(job_opening, str) or not frappe.db.exists("Job Opening", job_opening):
+		return None
+	job = frappe.get_doc("Job Opening", job_opening)
+	return job if job.has_permission("read") else None
+
+
 def _current_candidate():
 	user = frappe.session.user
 	if user == "Guest":
@@ -74,9 +86,14 @@ def _current_candidate():
 
 
 @frappe.whitelist(allow_guest=True)
-def get_job_opening_detail(job_opening):
-	"""Public job detail plus the application form this job asks for."""
-	job = _get_public_job(job_opening)
+def get_job_opening_detail(job_opening: str):
+	"""Public job detail plus the application form this job asks for.
+
+	Anyone sees an Advertised job. Staff who may read the job (e.g. its
+	shortlisting committee, sent here by the "ad is available here" link
+	after the ad closed) also see it once closed; the page then shows
+	"Applications closed" and applying stays blocked by _get_public_job."""
+	job = _get_staff_readable_job(job_opening) or _get_public_job(job_opening)
 	detail = {field: job.get(field) for field in PUBLIC_JOB_FIELDS}
 	detail.update({"jd_text": job.jd_text, "jd_attachment": job.jd_attachment})
 	detail["form"] = get_form_config(job)
