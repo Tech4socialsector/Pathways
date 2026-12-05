@@ -730,6 +730,74 @@ def _application_documents(app):
 	return out
 
 
+# Applications page columns. Candidate and job details come from linked
+# DocTypes that committee members cannot read, and Frappe drops such
+# `link.field` columns from get_list silently, so they are looked up here
+# for the rows the user may read (the detail page shows them the same data).
+APPLICATION_LIST_FIELDS = (
+	"name",
+	"application_id",
+	"candidate",
+	"job_opening",
+	"status",
+	"eligibility_status",
+	"application_date",
+	"track",
+	"source",
+	"overall_experience_years",
+	"relevant_experience_years",
+	"notice_period",
+	"eligibility_reason",
+	"regret_sent_on",
+	"modified",
+)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def list_applications():
+	"""Applications page: every application the user may read, newest first,
+	with the candidate's name and contacts and the job's title and department."""
+	if frappe.db.get_value("User", frappe.session.user, "user_type") != "System User":
+		frappe.throw(_("Not permitted."), frappe.PermissionError)
+
+	apps = frappe.get_list(
+		"Application",
+		fields=list(APPLICATION_LIST_FIELDS),
+		order_by="creation desc",
+		# The page searches, filters and paginates client-side.
+		limit_page_length=1000,
+	)
+	if not apps:
+		return []
+
+	# Internal lookups limited to the applications get_list returned.
+	candidates = {
+		c.name: c
+		for c in frappe.get_all(
+			"Candidate",
+			filters={"name": ["in", list({a.candidate for a in apps if a.candidate})]},
+			fields=["name", "full_name", "email", "mobile_number"],
+		)
+	}
+	jobs = {
+		j.name: j
+		for j in frappe.get_all(
+			"Job Opening",
+			filters={"name": ["in", list({a.job_opening for a in apps if a.job_opening})]},
+			fields=["name", "job_title", "department"],
+		)
+	}
+	for a in apps:
+		candidate = candidates.get(a.candidate) or {}
+		job = jobs.get(a.job_opening) or {}
+		a.candidate_name = candidate.get("full_name")
+		a.candidate_email = candidate.get("email")
+		a.candidate_mobile = candidate.get("mobile_number")
+		a.job_title = job.get("job_title")
+		a.department = job.get("department")
+	return apps
+
+
 @frappe.whitelist()
 def list_application_documents():
 	"""Documents page: every application the user may read, with the
