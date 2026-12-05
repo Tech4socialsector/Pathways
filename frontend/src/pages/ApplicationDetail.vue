@@ -56,7 +56,8 @@
               </div>
             </dl>
           </div>
-          <div class="mt-5 border-t border-gray-100 pt-4">
+          <!-- Progress and Next step: System Manager / Pathways Admin only (access.PROGRESS_ROLES). -->
+          <div v-if="session.canViewProgress" class="mt-5 border-t border-gray-100 pt-4">
             <div class="mb-3 flex items-center justify-between text-xs">
               <span class="font-bold uppercase tracking-wide text-brand-700">Progress</span>
               <span class="text-gray-500">{{ progressText }}</span>
@@ -65,7 +66,7 @@
           </div>
           <!-- Where the next step happens, so staff are not left guessing which page moves the status. -->
           <div
-            v-if="nextStep"
+            v-if="session.canViewProgress && nextStep"
             class="mt-4 flex flex-col gap-3 rounded-lg border border-brand-100 bg-brand-50/60 p-4 sm:flex-row sm:items-center"
           >
             <FeatherIcon name="navigation" class="hidden h-5 w-5 shrink-0 text-brand-700 sm:block" />

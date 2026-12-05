@@ -10,6 +10,7 @@ All guides and release documentation for the `pathways` app.
 - [Staff users](access/staff-users.md) — New Staff User, welcome email and set-password links
 - [Dashboard permission](access/dashboard-permission.md) — Read on Pathways Dashboard decides who sees the recruitment dashboard
 - [Applications list](applications/application-list.md) — staff Applications page; names (not IDs) for committee members
+- [Application detail: Progress](applications/application-detail.md) — Progress bar and Next step for System Manager / Pathways Admin only
 
 ## Releases
 - [Release Process](RELEASE_PROCESS.md)

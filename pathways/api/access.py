@@ -40,6 +40,11 @@ ADMIN_ROLE = "Pathways Admin"
 # bring an existing non-Pathways role in, change or drop the Pathways Admin
 # role, or take that role from themselves.
 ACCESS_ROLES = (MANAGER_ROLE, ADMIN_ROLE)
+# Business rule: only these roles see an application's Progress bar and its
+# "Next step" guidance (the recruitment process view). Committee members,
+# recruiters and other staff do not. UX only: the status itself stays on
+# the page for everyone who can read the application.
+PROGRESS_ROLES = (MANAGER_ROLE, ADMIN_ROLE)
 PTYPES = ("read", "write", "create", "delete", "submit", "cancel", "amend")
 SUBMIT_PTYPES = ("submit", "cancel", "amend")
 # Turning a permission on turns on what it needs; turning one off turns
@@ -160,6 +165,7 @@ def get_my_access():
 		"can_view_pipeline": pipeline,
 		"can_view_dashboard": "dashboard" in menu,
 		"can_manage_access": bool(all_roles & set(ACCESS_ROLES)),
+		"can_view_progress": is_staff and bool(all_roles & set(PROGRESS_ROLES)),
 		"can_manage_settings": bool(doctypes.get("Pathways Settings", {}).get("write")),
 	}
 
